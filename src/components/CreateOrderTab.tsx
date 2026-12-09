@@ -451,6 +451,58 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
     return undefined;
   };
 
+  const cleanMatchCode = (val?: string) =>
+    (val || '')
+      .replace(/^#/, '')
+      .replace(/^COD:?\s*/i, '')
+      .replace(/^SKU:?\s*/i, '')
+      .trim()
+      .toLowerCase();
+
+  const findExistingItemIndex = (
+    list: LineItem[],
+    code: string,
+    description: string,
+    barcode?: string
+  ): number => {
+    const incomingCode = cleanMatchCode(code);
+    const validIncomingCode = incomingCode && incomingCode !== '-' ? incomingCode : '';
+    const incomingBarcode = cleanMatchCode(barcode);
+    const validIncomingBarcode = incomingBarcode && incomingBarcode !== '-' ? incomingBarcode : '';
+    const incomingDesc = normalizeForSearch(description);
+
+    return list.findIndex((it) => {
+      const itCode = cleanMatchCode(it.code);
+      const validItCode = itCode && itCode !== '-' ? itCode : '';
+      const itStock = getStockInfoForItem(it);
+      const itStockBarcode = cleanMatchCode(itStock?.barcode);
+      const itStockCode = cleanMatchCode(itStock?.code);
+      const itDesc = normalizeForSearch(it.description);
+
+      // 1. Mesmo código de barras (contra o código do item na linha ou o barcode cadastrado no estoque)
+      if (validIncomingBarcode) {
+        if (validItCode && validItCode === validIncomingBarcode) return true;
+        if (itStockBarcode && itStockBarcode === validIncomingBarcode) return true;
+      }
+
+      // 2. Mesmo código do produto (ou código digitado igual ao código de barras do estoque)
+      if (validIncomingCode) {
+        if (validItCode && validItCode === validIncomingCode) return true;
+        if (itStockCode && itStockCode === validIncomingCode) return true;
+        if (itStockBarcode && itStockBarcode === validIncomingCode) return true;
+      }
+
+      // 3. Mesma descrição normalizada (sem conflito de códigos distintos)
+      if (incomingDesc.length >= 2 && itDesc === incomingDesc) {
+        if (!validIncomingCode || !validItCode || validIncomingCode === validItCode) {
+          return true;
+        }
+      }
+
+      return false;
+    });
+  };
+
   const handleFastCodeChange = (val: string) => {
     setFastCodeInput(val);
     if (!val.trim()) {
@@ -465,10 +517,20 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
 
   const handleAddSingleProduct = (product: EnrichedCatalogProduct) => {
     const qty = Math.max(1, Number(fastQuantityInput) || 1);
-    const itemCode = product.code && product.code !== '-' ? product.code : '';
-    handleAddItem(itemCode, product.name, qty, product.price);
+    const itemCode = product.code && product.code !== '-' ? product.code : product.barcode || '';
+    const existingIdx = findExistingItemIndex(items, itemCode, product.name, product.barcode);
+    const prevQty = existingIdx !== -1 ? Number(items[existingIdx].quantity) || 0 : 0;
+    const totalQty = prevQty + qty;
+    const effectivePrice =
+      existingIdx !== -1 && items[existingIdx].unitPrice > 0
+        ? items[existingIdx].unitPrice
+        : product.price;
+
+    handleAddItem(itemCode, product.name, qty, product.price, product.barcode);
     setFastEntryFeedback(
-      `✓ Adicionado: ${itemCode ? `[${itemCode}] ` : ''}${product.name} (+${qty} un • ${priceType === 'wholesale' ? 'Atacado' : 'Varejo'} R$ ${(qty * product.price).toFixed(2).replace('.', ',')})`
+      existingIdx !== -1
+        ? `✓ Somado ao pedido: ${itemCode ? `[${itemCode}] ` : ''}${product.name} (+${qty} un → Total: ${totalQty} un • R$ ${(totalQty * effectivePrice).toFixed(2).replace('.', ',')})`
+        : `✓ Adicionado: ${itemCode ? `[${itemCode}] ` : ''}${product.name} (+${qty} un • ${priceType === 'wholesale' ? 'Atacado' : 'Varejo'} R$ ${(qty * product.price).toFixed(2).replace('.', ',')})`
     );
     setTimeout(() => setFastEntryFeedback(null), 3000);
   };
@@ -490,9 +552,32 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
         exactBarcodeOrSingle.code && exactBarcodeOrSingle.code !== '-'
           ? exactBarcodeOrSingle.code
           : exactBarcodeOrSingle.barcode || clean;
-      handleAddItem(itemCode, exactBarcodeOrSingle.name, qty, exactBarcodeOrSingle.price);
+      const barcodeRef = exactBarcodeOrSingle.barcode || clean;
+
+      const existingIdx = findExistingItemIndex(
+        items,
+        itemCode,
+        exactBarcodeOrSingle.name,
+        barcodeRef
+      );
+      const prevQty = existingIdx !== -1 ? Number(items[existingIdx].quantity) || 0 : 0;
+      const totalQty = prevQty + qty;
+      const effectivePrice =
+        existingIdx !== -1 && items[existingIdx].unitPrice > 0
+          ? items[existingIdx].unitPrice
+          : exactBarcodeOrSingle.price;
+
+      handleAddItem(
+        itemCode,
+        exactBarcodeOrSingle.name,
+        qty,
+        exactBarcodeOrSingle.price,
+        barcodeRef
+      );
       setFastEntryFeedback(
-        `✓ Lido via Código de Barras: ${exactBarcodeOrSingle.name} (+${qty} un • R$ ${(qty * exactBarcodeOrSingle.price).toFixed(2).replace('.', ',')})`
+        existingIdx !== -1
+          ? `✓ Código de Barras somado: ${exactBarcodeOrSingle.name} (+${qty} un → Total: ${totalQty} un • R$ ${(totalQty * effectivePrice).toFixed(2).replace('.', ',')})`
+          : `✓ Lido via Código de Barras: ${exactBarcodeOrSingle.name} (+${qty} un • R$ ${(qty * exactBarcodeOrSingle.price).toFixed(2).replace('.', ',')})`
       );
       setFastCodeInput('');
       setMatchingProducts([]);
@@ -519,10 +604,10 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
     if (matchingProducts.length === 0) return;
     const qty = Math.max(1, Number(fastQuantityInput) || 1);
     matchingProducts.forEach((product) => {
-      const itemCode = product.code && product.code !== '-' ? product.code : '';
-      handleAddItem(itemCode, product.name, qty, product.price);
+      const itemCode = product.code && product.code !== '-' ? product.code : product.barcode || '';
+      handleAddItem(itemCode, product.name, qty, product.price, product.barcode);
     });
-    setFastEntryFeedback(`✓ Todos os ${matchingProducts.length} produtos foram adicionados ao pedido!`);
+    setFastEntryFeedback(`✓ Todos os ${matchingProducts.length} produtos foram adicionados/somados ao pedido!`);
     setFastCodeInput('');
     setMatchingProducts([]);
     setMatchedCatalogProduct(null);
@@ -603,8 +688,8 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
     tokens.forEach((token) => {
       const match = lookupCatalogProduct(token);
       if (match) {
-        const itemCode = match.code && match.code !== '-' ? match.code : '';
-        handleAddItem(itemCode, match.name, qty, match.price);
+        const itemCode = match.code && match.code !== '-' ? match.code : match.barcode || '';
+        handleAddItem(itemCode, match.name, qty, match.price, match.barcode || token);
         addedCount++;
       } else {
         // If not found in catalog, add with the typed name and empty code so user can set price
@@ -616,13 +701,36 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
     if (tokens.length === 1) {
       const match = lookupCatalogProduct(tokens[0]);
       if (match) {
-        if (matchingProducts.length > 1) {
+        const itemCode = match.code && match.code !== '-' ? match.code : match.barcode || '';
+        const existingIdx = findExistingItemIndex(
+          items,
+          itemCode,
+          match.name,
+          match.barcode || tokens[0]
+        );
+        const prevQty = existingIdx !== -1 ? Number(items[existingIdx].quantity) || 0 : 0;
+        const totalQty = prevQty + qty;
+        const effectivePrice =
+          existingIdx !== -1 && items[existingIdx].unitPrice > 0
+            ? items[existingIdx].unitPrice
+            : match.price;
+
+        const cleanTok = cleanMatchCode(tokens[0]);
+        const isExactBarcodeOrCode =
+          Boolean(match.barcode && cleanMatchCode(match.barcode) === cleanTok) ||
+          Boolean(match.code && match.code !== '-' && cleanMatchCode(match.code) === cleanTok);
+
+        if (matchingProducts.length > 1 && !isExactBarcodeOrCode) {
           setFastEntryFeedback(
-            `✓ Adicionado: ${match.code && match.code !== '-' ? `[${match.code}] ` : ''}${match.name}. (Mais ${matchingProducts.length - 1} opções disponíveis na lista abaixo)`
+            existingIdx !== -1
+              ? `✓ Somado: ${itemCode ? `[${itemCode}] ` : ''}${match.name} (+${qty} un → Total: ${totalQty} un). (Mais ${matchingProducts.length - 1} opções na lista abaixo)`
+              : `✓ Adicionado: ${itemCode ? `[${itemCode}] ` : ''}${match.name}. (Mais ${matchingProducts.length - 1} opções disponíveis na lista abaixo)`
           );
         } else {
           setFastEntryFeedback(
-            `✓ Adicionado: ${match.code && match.code !== '-' ? `[${match.code}] ` : ''}${match.name} (R$ ${match.price.toFixed(2).replace('.', ',')})`
+            existingIdx !== -1
+              ? `✓ Somado ao pedido: ${itemCode ? `[${itemCode}] ` : ''}${match.name} (+${qty} un → Total: ${totalQty} un • R$ ${(totalQty * effectivePrice).toFixed(2).replace('.', ',')})`
+              : `✓ Adicionado: ${itemCode ? `[${itemCode}] ` : ''}${match.name} (R$ ${match.price.toFixed(2).replace('.', ',')})`
           );
           setFastCodeInput('');
           setMatchingProducts([]);
@@ -635,7 +743,7 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
         setMatchedCatalogProduct(null);
       }
     } else {
-      setFastEntryFeedback(`✓ ${addedCount} produtos inseridos com sucesso!`);
+      setFastEntryFeedback(`✓ ${addedCount} produto(s) inseridos/somados com sucesso!`);
       setFastCodeInput('');
       setMatchingProducts([]);
       setMatchedCatalogProduct(null);
@@ -870,15 +978,22 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
     }
   };
 
-  // Line items manipulation
-  const handleAddItem = (code = '', description = '', quantity = 1, unitPrice = 0) => {
+  // Line items manipulation (soma quantidade automaticamente se o mesmo código/código de barras/produto já existir no pedido)
+  const handleAddItem = (
+    code = '',
+    description = '',
+    quantity = 1,
+    unitPrice = 0,
+    barcode?: string
+  ) => {
+    const safeQty = Math.max(1, Number(quantity) || 1);
     const newItem: LineItem = {
       id: `item-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       code: code || '',
       description,
-      quantity,
+      quantity: safeQty,
       unitPrice,
-      total: quantity * unitPrice,
+      total: Number((safeQty * unitPrice).toFixed(2)),
     };
     setItems((prev) => {
       // Helper to check if a row is completely blank
@@ -888,9 +1003,29 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
         (!it.code || it.code.trim() === '' || it.code.startsWith('SKU-'));
 
       // If we are adding a real product and the table only has a blank row, replace it!
-      const hasContent = description.trim() !== '' || unitPrice > 0 || code.trim() !== '';
+      const hasContent =
+        description.trim() !== '' ||
+        unitPrice > 0 ||
+        code.trim() !== '' ||
+        Boolean(barcode && barcode.trim() !== '');
+
       if (hasContent) {
         const withoutBlank = prev.filter((it) => !isBlankPlaceholder(it));
+        const existingIdx = findExistingItemIndex(withoutBlank, code, description, barcode);
+        if (existingIdx !== -1) {
+          return withoutBlank.map((it, idx) => {
+            if (idx !== existingIdx) return it;
+            const newQty = (Number(it.quantity) || 0) + safeQty;
+            const effectivePrice = it.unitPrice > 0 ? it.unitPrice : unitPrice;
+            return {
+              ...it,
+              code: it.code && it.code !== '-' ? it.code : code || it.code,
+              quantity: newQty,
+              unitPrice: effectivePrice,
+              total: Number((newQty * effectivePrice).toFixed(2)),
+            };
+          });
+        }
         return [...withoutBlank, newItem];
       }
       return [...prev, newItem];
@@ -3315,7 +3450,9 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
         isOpen={isBarcodeScannerOpen}
         onClose={() => setIsBarcodeScannerOpen(false)}
         title="Ler Código de Barras para o Pedido"
-        subtitle="Aponte a câmera ou bipe com o leitor para inserir o item automaticamente"
+        subtitle="Aponte a câmera ou bipe com o leitor para inserir ou somar o item automaticamente"
+        allowContinuous
+        lastFeedback={fastEntryFeedback}
         onScan={handleBarcodeScanned}
       />
     </div>

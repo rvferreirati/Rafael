@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
-import { X, Camera, Barcode, AlertCircle, Keyboard, Check } from 'lucide-react';
+import { X, Camera, Barcode, AlertCircle, Keyboard, Check, Repeat, CheckCircle2 } from 'lucide-react';
 
 interface BarcodeScannerModalProps {
   isOpen: boolean;
@@ -8,6 +8,8 @@ interface BarcodeScannerModalProps {
   onScan: (barcode: string) => void;
   title?: string;
   subtitle?: string;
+  allowContinuous?: boolean;
+  lastFeedback?: string | null;
 }
 
 const playBeep = () => {
@@ -36,31 +38,69 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
   onScan,
   title = 'Ler Código de Barras',
   subtitle = 'Aponte a câmera para o código de barras do produto ou use um leitor USB/Bluetooth',
+  allowContinuous = false,
+  lastFeedback = null,
 }) => {
   const [manualCode, setManualCode] = useState('');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
+  const [continuousMode, setContinuousMode] = useState(false);
+  const [cooldownActive, setCooldownActive] = useState(false);
+
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const hasScannedRef = useRef(false);
+  const lastScanTimeRef = useRef(0);
+  const onScanRef = useRef(onScan);
+  const onCloseRef = useRef(onClose);
+  const continuousRef = useRef(continuousMode);
   const regionId = 'artex7-barcode-reader-region';
+
+  useEffect(() => {
+    onScanRef.current = onScan;
+  }, [onScan]);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    continuousRef.current = allowContinuous && continuousMode;
+  }, [allowContinuous, continuousMode]);
 
   useEffect(() => {
     if (!isOpen) return;
 
     hasScannedRef.current = false;
+    lastScanTimeRef.current = 0;
     setManualCode('');
     setCameraError(null);
     setIsStarting(true);
+    setCooldownActive(false);
 
     let isMounted = true;
     const html5QrCode = new Html5Qrcode(regionId);
     scannerRef.current = html5QrCode;
 
     const handleSuccess = async (decodedText: string) => {
-      if (hasScannedRef.current) return;
       const clean = (decodedText || '').trim();
       if (!clean) return;
 
+      if (continuousRef.current) {
+        const now = Date.now();
+        if (now - lastScanTimeRef.current < 1500) return;
+        lastScanTimeRef.current = now;
+        if (isMounted) {
+          setCooldownActive(true);
+          setTimeout(() => {
+            if (isMounted) setCooldownActive(false);
+          }, 1450);
+        }
+        playBeep();
+        onScanRef.current(clean);
+        return;
+      }
+
+      if (hasScannedRef.current) return;
       hasScannedRef.current = true;
       playBeep();
 
@@ -73,8 +113,8 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         // ignore stop errors
       }
 
-      onScan(clean);
-      onClose();
+      onScanRef.current(clean);
+      onCloseRef.current();
     };
 
     const startScanner = async () => {
@@ -145,7 +185,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         }
       }
     };
-  }, [isOpen, onClose, onScan]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -154,8 +194,12 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
     const clean = manualCode.trim();
     if (!clean) return;
     playBeep();
-    onScan(clean);
-    onClose();
+    onScanRef.current(clean);
+    if (allowContinuous && continuousMode) {
+      setManualCode('');
+    } else {
+      onCloseRef.current();
+    }
   };
 
   return (
@@ -182,9 +226,43 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         </div>
 
         {/* Camera Viewport */}
-        <div className="p-4 sm:p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-3.5">
+          {allowContinuous && (
+            <div className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Repeat className={`w-4 h-4 shrink-0 ${continuousMode ? 'text-emerald-600' : 'text-slate-400'}`} />
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-slate-800 block leading-tight">
+                    Leitura Contínua (somar itens)
+                  </span>
+                  <span className="text-[10px] text-slate-500 block leading-tight">
+                    Mantém a câmera aberta para bipar vários itens ou repetir o mesmo
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setContinuousMode((v) => !v)}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
+                  continuousMode
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {continuousMode ? 'Ativo' : 'Ativar'}
+              </button>
+            </div>
+          )}
+
           <div className="relative rounded-2xl overflow-hidden bg-slate-950 border-2 border-slate-800 min-h-[220px] flex items-center justify-center">
             <div id={regionId} className="w-full" />
+
+            {cooldownActive && (
+              <div className="absolute top-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-bold shadow-md flex items-center gap-1.5 animate-in fade-in">
+                <Check className="w-3.5 h-3.5" />
+                <span>Item lido! Aguarde 1s para próxima leitura...</span>
+              </div>
+            )}
 
             {isStarting && !cameraError && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white bg-slate-950/90 p-4 text-center">
@@ -202,6 +280,13 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
               </div>
             )}
           </div>
+
+          {allowContinuous && lastFeedback && (
+            <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] font-bold text-emerald-900 flex items-center gap-2 animate-in fade-in">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="leading-snug">{lastFeedback}</span>
+            </div>
+          )}
 
           {/* Manual / USB Scanner Fallback */}
           <form onSubmit={handleManualSubmit} className="space-y-2 pt-1 border-t border-slate-100">
