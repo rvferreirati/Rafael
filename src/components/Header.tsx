@@ -46,11 +46,12 @@ const TAB_BREADCRUMBS: Record<TabType, { group?: string; label: string }> = {
   settings: { group: 'Configurações', label: 'Dados da Empresa' },
 };
 
-const BrandEmblem: React.FC<{ className?: string }> = ({ className = 'w-7 h-7' }) => (
-  <svg viewBox="0 0 36 32" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <rect x="3" y="8" width="30" height="21" rx="4" fill="#F5B718" />
-    <path d="M11 9V6.5C11 4.567 12.567 3 14.5 3H21.5C23.433 3 25 4.567 25 6.5V9" stroke="#FDE047" strokeWidth="2.5" strokeLinecap="round" />
-    <path d="M12.5 16.5C14.2 19.2 16.1 20.5 18 20.5C19.9 20.5 21.8 19.2 23.5 16.5" stroke="#192639" strokeWidth="2.4" strokeLinecap="round" />
+const ArtexPetalIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
+  <svg viewBox="0 0 64 64" className={className} fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="M12 6C22 10 28 19 26 30C15 28 9 19 12 6Z" />
+    <path d="M52 24C44 33 35 36 28 31C31 21 40 18 52 24Z" />
+    <path d="M8 40C15 32 23 31 27 35C22 43 15 44 8 40Z" />
+    <path d="M35 58C26 52 23 43 28 34C37 38 40 47 35 58Z" />
   </svg>
 );
 
@@ -127,14 +128,17 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => handleSelectTab('home')}
-            className={`flex items-center gap-2.5 cursor-pointer overflow-hidden ${collapsed ? 'mx-auto' : ''}`}
+            className={`flex items-center cursor-pointer overflow-hidden ${collapsed ? 'mx-auto' : ''}`}
             title="Ir para Início"
           >
-            <BrandEmblem className="w-7 h-7 shrink-0" />
-            {!collapsed && (
-              <span className="text-[17px] font-extrabold tracking-tight text-white leading-none whitespace-nowrap">
-                ARTEX7<span className="text-[#f5b718]">shop</span>
-              </span>
+            {!collapsed ? (
+              <img
+                src="/assets/aistudio/Logo_ARtex7_em_Preto_254e2cb7.png"
+                alt="ARTEX7"
+                className="h-7 w-auto object-contain brightness-0 invert"
+              />
+            ) : (
+              <ArtexPetalIcon className="w-6 h-6 text-white shrink-0" />
             )}
           </button>
 
@@ -362,18 +366,19 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </nav>
 
-        {/* Bottom Sidebar Footer matching reference "by softcom" strip */}
+        {/* Bottom Sidebar Footer */}
         <div className="h-11 px-4 bg-[#192639] border-t border-white/10 flex items-center shrink-0">
           {!collapsed ? (
             <div className="flex items-center gap-2 text-slate-300/90">
               <span className="text-[10px] font-semibold lowercase text-slate-400">by</span>
-              <CompanyFolderIcon className="w-4 h-3.5 shrink-0" />
-              <span className="text-xs font-extrabold tracking-wide text-white">
-                ARTEX7
-              </span>
+              <img
+                src="/assets/aistudio/Logo_ARtex7_em_Preto_254e2cb7.png"
+                alt="ARTEX7"
+                className="h-4 w-auto object-contain brightness-0 invert opacity-90"
+              />
             </div>
           ) : (
-            <CompanyFolderIcon className="w-5 h-4 mx-auto" />
+            <ArtexPetalIcon className="w-4 h-4 text-white/80 mx-auto" />
           )}
         </div>
       </div>

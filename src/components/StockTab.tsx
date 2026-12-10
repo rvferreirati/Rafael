@@ -24,7 +24,10 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Barcode,
-  Camera
+  Camera,
+  Lock,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { StockItem, StockMovement, CompanyProfile } from '../types';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
@@ -72,6 +75,9 @@ export const StockTab: React.FC<StockTabProps> = ({
   const [selectedStockIds, setSelectedStockIds] = useState<string[]>([]);
   const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false);
   const [isClearAllModalOpen, setIsClearAllModalOpen] = useState(false);
+  const [clearAllPassword, setClearAllPassword] = useState('');
+  const [clearAllPasswordError, setClearAllPasswordError] = useState<string | null>(null);
+  const [showClearAllPassword, setShowClearAllPassword] = useState(false);
   const [isExcelImportModalOpen, setIsExcelImportModalOpen] = useState(false);
   const [importedExcelItems, setImportedExcelItems] = useState<StockItem[]>([]);
   
@@ -327,10 +333,19 @@ export const StockTab: React.FC<StockTabProps> = ({
     showFeedback(`✓ ${count} produto(s) excluído(s) permanentemente do estoque.`);
   };
 
-  // Excluir TODOS os itens do estoque de uma vez só
-  const handleConfirmClearAllStock = async () => {
+  // Excluir TODOS os itens do estoque de uma vez só (exige senha 7284)
+  const handleConfirmClearAllStock = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (clearAllPassword.trim() !== '7284') {
+      setClearAllPasswordError('Senha incorreta. Informe a senha de autorização para limpar o estoque.');
+      return;
+    }
+
     const count = stockList.length;
     setIsClearAllModalOpen(false);
+    setClearAllPassword('');
+    setClearAllPasswordError(null);
+    setShowClearAllPassword(false);
     onUpdateStock([]);
     saveStoredStock([]);
     setSelectedStockIds([]);
@@ -749,7 +764,12 @@ export const StockTab: React.FC<StockTabProps> = ({
             {stockList.length > 0 && (
               <button
                 type="button"
-                onClick={() => setIsClearAllModalOpen(true)}
+                onClick={() => {
+                  setClearAllPassword('');
+                  setClearAllPasswordError(null);
+                  setShowClearAllPassword(false);
+                  setIsClearAllModalOpen(true);
+                }}
                 className="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
                 title="Excluir todos os produtos do estoque e da nuvem de uma só vez"
               >
@@ -1658,10 +1678,13 @@ export const StockTab: React.FC<StockTabProps> = ({
         </div>
       )}
 
-      {/* Modal: Limpar TODO o Estoque (Excluir os 63 itens) */}
+      {/* Modal: Limpar TODO o Estoque (Protegido por Senha) */}
       {isClearAllModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 space-y-4">
+          <form
+            onSubmit={handleConfirmClearAllStock}
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 space-y-4"
+          >
             <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
               <AlertTriangle className="w-6 h-6" />
             </div>
@@ -1672,27 +1695,64 @@ export const StockTab: React.FC<StockTabProps> = ({
               <p className="text-xs text-slate-600 leading-relaxed">
                 Esta ação apagará <strong>todos os produtos</strong> do estoque permanentemente do computador, celular e da nuvem Firestore.
               </p>
-              <p className="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-xl border border-amber-200">
-                Use esta opção para limpar os 63 itens padrão de demonstração antes de importar sua própria planilha.
-              </p>
             </div>
+
+            <div className="space-y-1.5 pt-1">
+              <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-rose-600" />
+                <span>Senha de autorização *</span>
+              </label>
+              <div className="relative">
+                <input
+                  type={showClearAllPassword ? 'text' : 'password'}
+                  inputMode="numeric"
+                  autoFocus
+                  required
+                  value={clearAllPassword}
+                  onChange={(e) => {
+                    setClearAllPassword(e.target.value);
+                    if (clearAllPasswordError) setClearAllPasswordError(null);
+                  }}
+                  placeholder="Digite a senha para confirmar"
+                  className="w-full px-3.5 py-2.5 pr-10 border border-slate-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-200 rounded-xl text-sm font-mono font-bold text-slate-900 outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowClearAllPassword((v) => !v)}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                  tabIndex={-1}
+                >
+                  {showClearAllPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {clearAllPasswordError && (
+                <p className="text-xs font-semibold text-rose-600 flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{clearAllPasswordError}</span>
+                </p>
+              )}
+            </div>
+
             <div className="flex items-center gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => setIsClearAllModalOpen(false)}
+                onClick={() => {
+                  setIsClearAllModalOpen(false);
+                  setClearAllPassword('');
+                  setClearAllPasswordError(null);
+                }}
                 className="flex-1 py-2.5 px-4 border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
               <button
-                type="button"
-                onClick={handleConfirmClearAllStock}
+                type="submit"
                 className="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
               >
                 Sim, Excluir Todos ({stockList.length})
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
 
