@@ -60,24 +60,8 @@ import {
   reconcileItemsWithCatalog
 } from '../utils/productCatalog';
 import { loadStoredStock, importOrderItemsFromExcel } from '../utils/stockManager';
-import { CatalogModal } from './CatalogModal';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
 import { formatCpfCnpj, formatCep, lookupAddressByCep, onlyDigits } from '../utils/masks';
-
-export interface QuickCatalogProduct {
-  code: string;
-  name: string;
-  price: number;
-}
-
-export const INITIAL_QUICK_PRODUCTS: QuickCatalogProduct[] = [
-  { code: '#47', name: 'Bloco Polidor', price: 3.0 },
-  { code: '#46', name: 'Lixa mini canário pura arte com...', price: 7.7 },
-  { code: '#10', name: 'Lixa moeda preta podóloga grão...', price: 6.93 },
-  { code: '#12', name: 'Algodão prensado com 1000 unidades', price: 13.0 },
-  { code: '#14', name: 'Algodão bola 95 g', price: 5.0 },
-  { code: '#23', name: 'Rolo de Algodão 500 g', price: 20.0 },
-];
 
 interface CreateOrderTabProps {
   customers: Customer[];
@@ -121,7 +105,7 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
   onUpdateStock,
 }) => {
   // --- Active Step in Order Creation Flow ---
-  const [activeStep, setActiveStep] = useState<OrderFlowStep>('upload');
+  const [activeStep, setActiveStep] = useState<OrderFlowStep>('items');
 
   // --- Multi-Print Management State ---
   const [uploadedPrints, setUploadedPrints] = useState<UploadedPrint[]>([]);
@@ -169,8 +153,6 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
       pushServerCatalog(newCatalog);
     }
   };
-
-  const [isCatalogModalOpen, setIsCatalogModalOpen] = useState<boolean>(false);
 
   // Line items (extracted from prints and fully editable)
   const [items, setItems] = useState<LineItem[]>([]);
@@ -834,40 +816,6 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
     }
   };
 
-  const [quickProducts, setQuickProducts] = useState<QuickCatalogProduct[]>(INITIAL_QUICK_PRODUCTS);
-
-  const handleAddQuickProduct = (prod: QuickCatalogProduct) => {
-    setItems((prev) => {
-      const existingIndex = prev.findIndex(
-        (item) => item.description.toLowerCase().trim() === prod.name.toLowerCase().trim() || (prod.code && item.code === prod.code)
-      );
-      if (existingIndex !== -1) {
-        return prev.map((item, idx) => {
-          if (idx !== existingIndex) return item;
-          const newQty = (item.quantity || 1) + 1;
-          return {
-            ...item,
-            quantity: newQty,
-            total: newQty * item.unitPrice,
-          };
-        });
-      } else {
-        return [
-          ...prev,
-          {
-            id: `item-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-            code: prod.code,
-            description: prod.name,
-            quantity: 1,
-            unitPrice: prod.price,
-            total: prod.price,
-          },
-        ];
-      }
-    });
-    setFeedbackSuccess(`+1 "${prod.name}" adicionado ao pedido!`);
-  };
-
   const handleApplyPasteText = () => {
     if (!pasteText.trim()) return;
     const rawLines = pasteText
@@ -1147,7 +1095,7 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
     setUploadedPrints([]);
     setRawOcrText('');
     setFeedbackSuccess(null);
-    setActiveStep('upload');
+    setActiveStep('items');
     setItems([]);
   };
 
@@ -1554,46 +1502,23 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
       <div className="bg-white p-1.5 sm:p-2 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-1.5 sm:gap-2">
         <button
           type="button"
-          onClick={() => setActiveStep('upload')}
-          className={`flex-1 py-2.5 sm:py-3 px-2 sm:px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer ${
-            activeStep === 'upload'
-              ? 'bg-indigo-600 text-white shadow-sm'
+          onClick={() => setActiveStep('items')}
+          className={`flex-1 py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 sm:gap-2 transition-all relative cursor-pointer ${
+            activeStep === 'items'
+              ? 'bg-[#22324a] text-white shadow-sm'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
           }`}
         >
           <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px] sm:text-[11px] shrink-0">
             1
           </span>
-          <Upload className="w-4 h-4 shrink-0" />
-          <span className="hidden sm:inline">1. Inserir Prints / Imagens</span>
-          <span className="sm:hidden">1. Prints</span>
-          {uploadedPrints.length > 0 && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500 text-white font-mono">
-              {uploadedPrints.length}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveStep('items')}
-          className={`flex-1 py-2.5 sm:py-3 px-2 sm:px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 sm:gap-2 transition-all relative cursor-pointer ${
-            activeStep === 'items'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
-        >
-          <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px] sm:text-[11px] shrink-0">
-            2
-          </span>
           <Edit3 className="w-4 h-4 shrink-0" />
-          <span className="hidden sm:inline">2. Itens e Produtos (Valores)</span>
-          <span className="sm:hidden">2. Itens</span>
+          <span>Adicionar Itens</span>
           <span
             className={`text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full font-mono ${
               activeStep === 'items'
-                ? 'bg-white text-indigo-700 font-bold'
-                : 'bg-indigo-50 text-indigo-700 font-bold border border-indigo-200'
+                ? 'bg-white text-[#22324a] font-bold'
+                : 'bg-slate-100 text-slate-700 font-bold border border-slate-200'
             }`}
           >
             {items.length}
@@ -1603,18 +1528,18 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
         <button
           type="button"
           onClick={() => setActiveStep('review')}
-          className={`flex-1 py-2.5 sm:py-3 px-2 sm:px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer ${
+          className={`flex-1 py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer ${
             activeStep === 'review'
-              ? 'bg-indigo-600 text-white shadow-sm'
+              ? 'bg-[#22324a] text-white shadow-sm'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
           }`}
         >
           <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px] sm:text-[11px] shrink-0">
-            3
+            2
           </span>
           <FileDown className="w-4 h-4 shrink-0" />
-          <span className="hidden sm:inline">3. Cliente & Gerar PDF</span>
-          <span className="sm:hidden">3. Finalizar</span>
+          <span className="hidden sm:inline">Cliente & Gerar PDF</span>
+          <span className="sm:hidden">Finalizar</span>
         </button>
       </div>
 
@@ -1940,18 +1865,14 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
       {/* STEP 2: ITENS & PRODUTOS (ALTERAR VALOR E QUANTIDADE)    */}
       {/* ======================================================== */}
       {activeStep === 'items' && (
-        <div className="bg-white p-5 sm:p-7 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
+        <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-2xs space-y-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between pb-4 border-b border-slate-200 gap-3">
             <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-100 mb-1">
-                <Edit3 className="w-3.5 h-3.5" />
-                Edição Direta de Valores e Quantidades
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">
-                Itens e Produtos Extraídos ({items.length})
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                Itens do Pedido ({items.length})
               </h3>
-              <p className="text-xs text-slate-500">
-                Altere diretamente o <strong>nome</strong>, <strong>quantidade</strong> e <strong>preço unitário</strong> de qualquer item antes de criar o PDF.
+              <p className="text-xs text-slate-500 mt-0.5">
+                Busque pelo código de barras ou nome abaixo e ajuste quantidades e valores na tabela.
               </p>
             </div>
 
@@ -1964,42 +1885,30 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
                 className="hidden"
               />
 
-              {/* Botão de Importar Planilha Excel para puxar os itens do pedido */}
-              <button
-                type="button"
-                onClick={() => excelOrderInputRef.current?.click()}
-                disabled={isExcelImporting}
-                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
-                title="Puxar produtos de uma planilha Excel (.xlsx, .xls, .csv) diretamente para o pedido"
-              >
-                <FileSpreadsheet className="w-4 h-4" />
-                <span>{isExcelImporting ? 'Lendo Excel...' : 'Importar Planilha Excel'}</span>
-              </button>
-
               {/* Seletor de Tabela de Preço: Atacado vs Varejo */}
-              <div className="flex items-center gap-1 bg-white border border-slate-300 rounded-xl p-1 shadow-2xs">
-                <span className="text-[11px] font-bold text-slate-500 px-2 select-none">Tabela:</span>
+              <div className="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-lg p-1">
+                <span className="text-[11px] font-semibold text-slate-500 px-1.5 select-none">Tabela:</span>
                 <button
                   type="button"
                   onClick={() => handleSwitchPriceType('wholesale')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                     priceType === 'wholesale'
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100'
+                      ? 'bg-[#22324a] text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
-                  title="Usar preços de Atacado da planilha de estoque"
+                  title="Usar preços de Atacado do estoque"
                 >
                   Atacado
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSwitchPriceType('retail')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                     priceType === 'retail'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100'
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
-                  title="Usar preços de Varejo da planilha de estoque"
+                  title="Usar preços de Varejo do estoque"
                 >
                   Varejo
                 </button>
@@ -2007,121 +1916,57 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
 
               <button
                 type="button"
-                onClick={() => setIsWhatsAppModalOpen(true)}
-                className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-emerald-300 shadow-2xs"
-                title="Importar carrinho enviado pelo cliente no WhatsApp"
+                onClick={() => excelOrderInputRef.current?.click()}
+                disabled={isExcelImporting}
+                className="px-3 py-2 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                title="Puxar produtos de uma planilha Excel (.xlsx, .xls, .csv) para o pedido"
               >
-                <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Importar Carrinho WhatsApp</span>
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                <span>{isExcelImporting ? 'Lendo Excel...' : 'Importar Excel'}</span>
               </button>
-              <button
-                type="button"
-                onClick={handleLoadCosmeticsItems}
-                className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-emerald-300 shadow-2xs"
-                title="Inserir itens do seu print: Bloco Polidor (#47), Lixa canário (#46) e Lixa moeda (#10)"
-              >
-                <span>🎯 Produtos do Print (#47, #46, #10)</span>
-              </button>
-              {onSyncCatalog && (
-                <button
-                  type="button"
-                  onClick={onSyncCatalog}
-                  disabled={isSyncing}
-                  className="px-3 py-2 bg-sky-50 hover:bg-sky-100 active:bg-sky-200 text-sky-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-sky-300 shadow-2xs disabled:opacity-60"
-                  title="Sincronizar Estoque e Pedidos entre computador e celular"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 text-sky-600 ${isSyncing ? 'animate-spin' : ''}`} />
-                  <span>{isSyncing ? 'Sincronizando...' : 'Sincronizar com Celular'}</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Adicionar mais um print de imagem"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>+ Adicionar Outro Print</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsPasteModalOpen(true)}
-                className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>Colar Lista</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  fastCodeInputRef.current?.focus();
-                }}
-                className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-indigo-200"
-                title="Lançamento rápido por código de barras, últimos dígitos ou nome"
-              >
-                <Barcode className="w-3.5 h-3.5" />
-                <span>+ Lançar por Código</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsBatchCodeModalOpen(true)}
-                className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-emerald-300 shadow-2xs"
-                title="Lançar múltiplos códigos de uma só vez"
-              >
-                <Hash className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Códigos em Massa</span>
-              </button>
+
               <button
                 type="button"
                 onClick={() => handleAddItem()}
-                className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                className="px-3.5 py-2 bg-[#22324a] hover:bg-[#192639] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Plus className="w-4 h-4" />
-                <span>+ Linha Manual</span>
+                <Plus className="w-3.5 h-3.5 text-[#f5b718]" />
+                <span>Linha Manual</span>
               </button>
+
               {items.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setIsClearConfirmOpen(true)}
-                  className="px-3 py-2 bg-rose-50 hover:bg-rose-100 active:bg-rose-200 text-rose-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-rose-200 shadow-2xs"
+                  className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-rose-200 whitespace-nowrap"
                   title="Apagar todos os itens da tabela do pedido"
                 >
-                  <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Limpar Tabela ({items.length})</span>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Limpar ({items.length})</span>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Lançamento Rápido por Código com Busca Automática no Estoque */}
-          <div className="bg-gradient-to-r from-indigo-50/90 via-sky-50/40 to-emerald-50/70 border-2 border-indigo-200/90 rounded-2xl p-3.5 sm:p-5 space-y-3 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-start sm:items-center gap-2.5">
-                <div className="p-2 bg-indigo-600 text-white rounded-xl shadow-xs shrink-0 mt-0.5 sm:mt-0">
-                  <Barcode className="w-5 h-5" />
-                </div>
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                    <span className="font-bold text-slate-900 text-sm sm:text-base">
-                      Lançamento por Código ou Nome do Produto
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 shrink-0">
-                      ✓ Estoque Conectado ({activeStock.length} produtos)
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    Digite ou bipe o <strong>código de barras</strong> (câmera ou leitor USB), o código da planilha (ex: <strong>9200047</strong>, ou apenas <strong>46</strong> / <strong>37</strong>) ou o <strong>nome do produto</strong>.
-                  </p>
-                </div>
+          {/* Lançamento Rápido por Código / Barras com Busca Automática no Estoque */}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Barcode className="w-4 h-4 text-[#22324a] shrink-0" />
+                <span className="font-bold text-slate-900 text-xs sm:text-sm">
+                  Buscar ou Bipar Produto
+                </span>
+                <span className="text-[11px] text-slate-500 font-medium hidden sm:inline">
+                  · Estoque: {activeStock.length} itens
+                </span>
               </div>
 
               <button
                 type="button"
                 onClick={() => setIsBatchCodeModalOpen(true)}
-                className="w-full sm:w-auto px-3.5 py-2 bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer shrink-0"
+                className="text-xs font-semibold text-slate-600 hover:text-[#22324a] underline-offset-2 hover:underline cursor-pointer"
               >
-                <FileText className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Colar Vários Códigos em Massa</span>
+                Lançar vários códigos
               </button>
             </div>
 
@@ -2332,45 +2177,6 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
                 <span>{fastEntryFeedback}</span>
               </div>
             )}
-          </div>
-
-          {/* Quick Add Bar for Items Tab */}
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
-                Catálogo Rápido (Clique para adicionar ou somar +1 na tabela abaixo):
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsWhatsAppModalOpen(true)}
-                className="text-[11px] font-bold text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer"
-              >
-                <Bookmark className="w-3 h-3 text-emerald-600" />
-                <span>Capturador WhatsApp Web</span>
-              </button>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-              {quickProducts.map((p) => (
-                <button
-                  key={p.code}
-                  type="button"
-                  onClick={() => handleAddQuickProduct(p)}
-                  className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-left transition-all group cursor-pointer shadow-2xs"
-                >
-                  <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono">
-                    <span className="font-bold text-emerald-700">{p.code}</span>
-                    <span className="font-bold text-slate-700 group-hover:text-emerald-700">+1</span>
-                  </div>
-                  <div className="font-medium text-[11px] text-slate-800 truncate mt-0.5">
-                    {p.name}
-                  </div>
-                  <div className="text-[10px] font-mono font-bold text-emerald-700">
-                    R$ {p.price.toFixed(2).replace('.', ',')}
-                  </div>
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* Prints Reference Banner */}
@@ -2787,20 +2593,11 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
             <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
               <button
                 type="button"
-                onClick={() => setActiveStep('upload')}
-                className="px-4 py-2 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Voltar aos Prints</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => setActiveStep('review')}
-                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                className="w-full sm:w-auto px-5 py-2.5 bg-[#22324a] hover:bg-[#192639] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
               >
                 <span>Avançar para Cliente & PDF</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5 text-[#f5b718]" />
               </button>
             </div>
           </div>
@@ -3309,14 +3106,6 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
         onClose={() => setIsSendModalOpen(false)}
         order={sentOrder}
         company={company}
-      />
-
-      {/* Modal do Banco de Dados de Produtos */}
-      <CatalogModal
-        isOpen={isCatalogModalOpen}
-        onClose={() => setIsCatalogModalOpen(false)}
-        catalog={catalog}
-        onUpdateCatalog={handleCatalogChange}
       />
 
       {/* Modal de Lançamento de Códigos em Massa */}

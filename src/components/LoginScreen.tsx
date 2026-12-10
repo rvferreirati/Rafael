@@ -56,10 +56,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex flex-col justify-center items-center p-4 sm:p-6 text-slate-800">
+    <div className="min-h-screen bg-gradient-to-br from-[#192639] via-[#22324a] to-[#141f2e] flex flex-col justify-center items-center p-4 sm:p-6 text-slate-800">
       <div className="w-full max-w-md animate-in fade-in zoom-in-95 duration-200">
         {/* Main Card */}
-        <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-7 sm:p-9 space-y-6">
+        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/80 p-7 sm:p-9 space-y-6">
           {/* Logo Branding */}
           <div className="text-center space-y-2">
             <div className="flex justify-center">
@@ -69,11 +69,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                 className="h-10 sm:h-12 w-auto object-contain"
               />
             </div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-100">
-              <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Acesso Restrito ao Sistema</span>
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700">
+              <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+              <span>Acesso ao Sistema ERP</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
               Entrar na sua Conta
             </h2>
             <p className="text-xs text-slate-500">
@@ -150,7 +150,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-2 py-3 px-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-sm rounded-xl shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-70"
+              className="w-full mt-2 py-3 px-4 bg-[#22324a] hover:bg-[#192639] active:bg-[#141f2e] text-white font-bold text-sm rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-70"
             >
               {isLoading ? (
                 <div className="flex items-center gap-2">
@@ -160,7 +160,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
               ) : (
                 <>
                   <span>Entrar no Sistema</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 text-[#f5b718]" />
                 </>
               )}
             </button>
@@ -177,13 +177,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                   key={userItem.username}
                   type="button"
                   onClick={() => handleQuickLogin(userItem)}
-                  className="p-3 bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 rounded-xl text-left transition-colors flex items-center gap-2.5 cursor-pointer group"
+                  className="p-3 bg-slate-50 hover:bg-amber-50/70 border border-slate-200 hover:border-amber-400 rounded-xl text-left transition-colors flex items-center gap-2.5 cursor-pointer group"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center uppercase group-hover:scale-105 transition-transform">
+                  <div className="w-8 h-8 rounded-lg bg-[#22324a] text-[#f5b718] font-bold text-xs flex items-center justify-center uppercase group-hover:scale-105 transition-transform">
                     {userItem.name[0]}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-800 group-hover:text-indigo-900 truncate">
+                    <p className="text-xs font-bold text-slate-800 group-hover:text-slate-900 truncate">
                       {userItem.name}
                     </p>
                     <p className="text-[10px] text-slate-400">Operador</p>

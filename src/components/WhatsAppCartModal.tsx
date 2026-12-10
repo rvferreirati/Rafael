@@ -224,19 +224,19 @@ export const WhatsAppCartModal: React.FC<WhatsAppCartModalProps> = ({
                   </div>
                 </div>
 
-                {/* Method 3: Quick Catalog */}
+                {/* Method 3: Stock Search */}
                 <div className="p-4 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-indigo-950 flex items-center gap-2 text-xs">
                       <span className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold">3</span>
-                      Catálogo Rápido em 1 Toque (Sem precisar de print)
+                      Lançamento Direto pelo Estoque (Sem precisar de print)
                     </span>
                     <span className="text-[10px] bg-indigo-200 text-indigo-900 font-bold px-2 py-0.5 rounded-full">
                       Mais Rápido
                     </span>
                   </div>
                   <p className="text-[11px] text-indigo-800 leading-relaxed">
-                    Você pode tocar diretamente nos botões dos seus produtos frequentes (Top coat, Base bomba, Removedor, etc.) no painel do pedido e ajustar as unidades com os botões <code className="bg-indigo-100 font-mono px-1 py-0.5 rounded">+</code> e <code className="bg-indigo-100 font-mono px-1 py-0.5 rounded">-</code>. Leva menos de 5 segundos para fechar o pedido.
+                    Você pode bipar o código de barras ou buscar diretamente os produtos do seu Estoque no painel do pedido e ajustar as unidades com os botões <code className="bg-indigo-100 font-mono px-1 py-0.5 rounded">+</code> e <code className="bg-indigo-100 font-mono px-1 py-0.5 rounded">-</code>.
                   </p>
                   <div className="pt-1">
                     <button
@@ -247,7 +247,7 @@ export const WhatsAppCartModal: React.FC<WhatsAppCartModalProps> = ({
                       }}
                       className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-[11px] rounded-xl transition-all cursor-pointer shadow-xs"
                     >
-                      Abrir Catálogo Rápido no Pedido
+                      Ir para Lançamento de Itens
                     </button>
                   </div>
                 </div>

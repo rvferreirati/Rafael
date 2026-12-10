@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Header, TabType } from './components/Header';
+import { HomeTab } from './components/HomeTab';
 import { CreateOrderTab } from './components/CreateOrderTab';
 import { StockTab } from './components/StockTab';
 import { CustomersTab } from './components/CustomersTab';
 import { HistoryTab } from './components/HistoryTab';
 import { SettingsTab } from './components/SettingsTab';
 import { QuickStartModal } from './components/QuickStartModal';
-import { CatalogModal } from './components/CatalogModal';
 import { SyncModal } from './components/SyncModal';
 import { LoginScreen } from './components/LoginScreen';
 import { Customer, SalesOrder, CompanyProfile, StockItem, StockMovement } from './types';
@@ -135,12 +135,11 @@ const INITIAL_ORDERS: SalesOrder[] = [
 ];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabType>('create-order');
+  const [activeTab, setActiveTab] = useState<TabType>('home');
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [catalog, setCatalog] = useState<CatalogProduct[]>(loadStoredCatalog);
   const [stockList, setStockList] = useState<StockItem[]>(loadStoredStock);
   const [stockMovements, setStockMovements] = useState<StockMovement[]>(loadStoredStockMovements);
-  const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
 
@@ -412,100 +411,99 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans">
-      {/* Top Navigation */}
+    <div className="min-h-screen bg-[#eef1f5] text-slate-800 flex flex-col font-sans">
       <Header
         activeTab={activeTab}
         onTabChange={setActiveTab}
         onOpenHelp={() => setIsHelpOpen(true)}
-        onOpenCatalog={() => setIsCatalogOpen(true)}
         onSyncCatalog={handleOpenSyncModal}
         isSyncing={isSyncing}
-        catalogCount={catalog.length}
         stockCount={stockList.length}
         ordersCount={orders.length}
         customersCount={customers.length}
+        companyName={company.name}
         currentUser={currentUser}
         onLogout={handleLogout}
-      />
+      >
+        {/* Main Content Viewport */}
+        <main className="max-w-[1400px] mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8 flex-1 w-full">
+          {activeTab === 'home' && (
+            <HomeTab onNavigate={setActiveTab} />
+          )}
 
-      {/* Main Content Viewport */}
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 pb-24 md:pb-8 flex-1 w-full">
-        {activeTab === 'create-order' && (
-          <CreateOrderTab
-            customers={customers}
-            company={company}
-            onSaveOrder={handleSaveOrder}
-            onNavigateToCustomers={() => setActiveTab('customers')}
-            catalog={catalog}
-            onUpdateCatalog={handleUpdateCatalog}
-            onSyncCatalog={handleOpenSyncModal}
-            isSyncing={isSyncing}
-            stockList={stockList}
-            onUpdateStock={handleUpdateStock}
-          />
-        )}
+          {activeTab === 'create-order' && (
+            <CreateOrderTab
+              customers={customers}
+              company={company}
+              onSaveOrder={handleSaveOrder}
+              onNavigateToCustomers={() => setActiveTab('customers')}
+              catalog={catalog}
+              onUpdateCatalog={handleUpdateCatalog}
+              onSyncCatalog={handleOpenSyncModal}
+              isSyncing={isSyncing}
+              stockList={stockList}
+              onUpdateStock={handleUpdateStock}
+            />
+          )}
 
-        {activeTab === 'stock' && (
-          <StockTab
-            stockList={stockList}
-            onUpdateStock={handleUpdateStock}
-            company={company}
-            stockMovements={stockMovements}
-          />
-        )}
+          {activeTab === 'stock' && (
+            <StockTab
+              stockList={stockList}
+              onUpdateStock={handleUpdateStock}
+              company={company}
+              stockMovements={stockMovements}
+            />
+          )}
 
-        {activeTab === 'customers' && (
-          <CustomersTab
-            customers={customers}
-            onAddCustomer={handleAddCustomer}
-            onUpdateCustomer={handleUpdateCustomer}
-            onDeleteCustomer={handleDeleteCustomer}
-            onSyncCustomers={handleSyncCustomers}
-          />
-        )}
+          {activeTab === 'customers' && (
+            <CustomersTab
+              customers={customers}
+              onAddCustomer={handleAddCustomer}
+              onUpdateCustomer={handleUpdateCustomer}
+              onDeleteCustomer={handleDeleteCustomer}
+              onSyncCustomers={handleSyncCustomers}
+            />
+          )}
 
-        {activeTab === 'history' && (
-          <HistoryTab
-            orders={orders}
-            company={company}
-            onDeleteOrder={handleDeleteOrder}
-            onUpdateOrder={handleUpdateOrder}
-            onSyncOrders={handleSyncOrders}
-          />
-        )}
+          {activeTab === 'history' && (
+            <HistoryTab
+              orders={orders}
+              company={company}
+              onDeleteOrder={handleDeleteOrder}
+              onUpdateOrder={handleUpdateOrder}
+              onSyncOrders={handleSyncOrders}
+            />
+          )}
 
-        {activeTab === 'settings' && (
-          <SettingsTab
-            company={company}
-            onSaveCompany={handleSaveCompany}
-            onSyncCompany={handleSyncCompany}
-          />
-        )}
-      </main>
+          {activeTab === 'settings' && (
+            <SettingsTab
+              company={company}
+              onSaveCompany={handleSaveCompany}
+              onSyncCompany={handleSyncCompany}
+            />
+          )}
+        </main>
 
-      {/* Footer (Desktop only, mobile has bottom nav) */}
-      <footer className="hidden md:block bg-white border-t border-slate-200 py-4 text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div className="flex items-center space-x-2">
-            <img src="/assets/aistudio/Logo_ARtex7_em_Preto_254e2cb7.png" alt="ARTEX7" className="h-4 w-auto object-contain" />
-            <span>•</span>
-            <span>OCR de Carrinho com Recorte Inteligente</span>
-            <span>•</span>
-            <span>Geração de PDF nativo com Anexos</span>
-          </div>
+        {/* Footer (Desktop only, mobile has bottom nav) */}
+        <footer className="hidden md:block bg-white border-t border-slate-200 py-3 text-xs text-slate-500">
+          <div className="max-w-[1400px] mx-auto px-6 flex items-center justify-between gap-2">
+            <div className="flex items-center space-x-2">
+              <span className="font-bold text-slate-700">{company.name || 'ARTEX7'}</span>
+              <span>•</span>
+              <span>Pedidos, OCR & Estoque Sincronizado</span>
+            </div>
 
-          <div className="flex items-center space-x-4">
             <button
+              type="button"
               onClick={() => setIsHelpOpen(true)}
-              className="text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 cursor-pointer"
+              className="text-[#22324a] hover:text-[#d98a00] font-semibold flex items-center gap-1 cursor-pointer"
             >
               <HelpCircle className="w-3.5 h-3.5" />
-              Guia: Como Testar
+              Guia de Uso
             </button>
           </div>
-        </div>
-      </footer>
+        </footer>
+      </Header>
 
       {/* Quick Start Walkthrough Modal */}
       <QuickStartModal
@@ -517,14 +515,6 @@ export default function App() {
           const event = new CustomEvent('load_sample_preset', { detail: presetId });
           window.dispatchEvent(event);
         }}
-      />
-
-      {/* Global Product Catalog Modal */}
-      <CatalogModal
-        isOpen={isCatalogOpen}
-        onClose={() => setIsCatalogOpen(false)}
-        catalog={catalog}
-        onUpdateCatalog={handleUpdateCatalog}
       />
 
       {/* Dedicated PC <-> Mobile Sync Modal */}
