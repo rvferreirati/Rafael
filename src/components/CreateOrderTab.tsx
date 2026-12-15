@@ -59,8 +59,10 @@ import {
   mergeCatalogProducts,
   reconcileItemsWithCatalog
 } from '../utils/productCatalog';
-import { loadStoredStock, importOrderItemsFromExcel } from '../utils/stockManager';
+import { loadStoredStock } from '../utils/stockManager';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
+import { OrderExcelImportModal } from './OrderExcelImportModal';
+import { OrderWhatsAppImportModal } from './OrderWhatsAppImportModal';
 import { formatCpfCnpj, formatCep, lookupAddressByCep, onlyDigits } from '../utils/masks';
 
 interface CreateOrderTabProps {
@@ -237,8 +239,8 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
   const [fastCodeInput, setFastCodeInput] = useState<string>('');
   const [fastQuantityInput, setFastQuantityInput] = useState<number>(1);
   const [priceType, setPriceType] = useState<'wholesale' | 'retail'>('wholesale');
-  const excelOrderInputRef = useRef<HTMLInputElement>(null);
-  const [isExcelImporting, setIsExcelImporting] = useState<boolean>(false);
+  const [isExcelImportModalOpen, setIsExcelImportModalOpen] = useState<boolean>(false);
+  const [isWhatsAppImportModalOpen, setIsWhatsAppImportModalOpen] = useState<boolean>(false);
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState<boolean>(false);
 
@@ -596,35 +598,26 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
     setTimeout(() => setFastEntryFeedback(null), 3500);
   };
 
-  const handleImportOrderExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsExcelImporting(true);
-    try {
-      const res = await importOrderItemsFromExcel(file, activeStock, priceType);
-      if (res.success && res.items.length > 0) {
-        setItems((prev) => {
-          const isBlankPlaceholder = (it: LineItem) =>
-            (!it.code || it.code.startsWith('#') || it.code.trim() === '') &&
-            (!it.description || it.description.trim() === '') &&
-            (!it.unitPrice || it.unitPrice === 0);
-
-          const cleaned = prev.filter((it) => !isBlankPlaceholder(it));
-          return [...cleaned, ...res.items];
-        });
-        setFeedbackSuccess(
-          `✓ ${res.items.length} itens carregados da planilha Excel com sucesso! (${res.matchedCount} localizados no estoque)`
-        );
-      } else {
-        setFeedbackSuccess(`Aviso: ${res.message || 'Nenhum item importado.'}`);
+  const handleConfirmExcelOrderImport = (
+    importedItems: LineItem[],
+    mode: 'append' | 'replace',
+    meta: { matchedCount: number; unmatchedCount: number }
+  ) => {
+    setItems((prev) => {
+      if (mode === 'replace') {
+        return importedItems;
       }
-    } catch (err: any) {
-      alert(`Erro ao ler planilha: ${err?.message || 'Arquivo inválido'}`);
-    } finally {
-      setIsExcelImporting(false);
-      if (excelOrderInputRef.current) excelOrderInputRef.current.value = '';
-    }
+      const isBlankPlaceholder = (it: LineItem) =>
+        (!it.code || it.code.startsWith('#') || it.code.trim() === '') &&
+        (!it.description || it.description.trim() === '') &&
+        (!it.unitPrice || it.unitPrice === 0);
+
+      const cleaned = prev.filter((it) => !isBlankPlaceholder(it));
+      return [...cleaned, ...importedItems];
+    });
+    setFeedbackSuccess(
+      `✓ ${importedItems.length} ${importedItems.length === 1 ? 'item importado' : 'itens importados'} da planilha Excel com sucesso! (${meta.matchedCount} vinculados ao estoque)`
+    );
   };
 
   const handleSwitchPriceType = (type: 'wholesale' | 'retail') => {
@@ -1877,14 +1870,6 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={excelOrderInputRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                onChange={handleImportOrderExcel}
-                className="hidden"
-              />
-
               {/* Seletor de Tabela de Preço: Atacado vs Varejo */}
               <div className="flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-lg p-1">
                 <span className="text-[11px] font-semibold text-slate-500 px-1.5 select-none">Tabela:</span>
@@ -1916,13 +1901,22 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
 
               <button
                 type="button"
-                onClick={() => excelOrderInputRef.current?.click()}
-                disabled={isExcelImporting}
+                onClick={() => setIsExcelImportModalOpen(true)}
                 className="px-3 py-2 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                title="Puxar produtos de uma planilha Excel (.xlsx, .xls, .csv) para o pedido"
+                title="Baixar modelo e importar produtos de uma planilha Excel (.xlsx, .xls, .csv) para o pedido"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                <span>{isExcelImporting ? 'Lendo Excel...' : 'Importar Excel'}</span>
+                <span>Importar Excel</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsWhatsAppImportModalOpen(true)}
+                className="px-3 py-2 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                title="Colar texto do WhatsApp e criar o pedido verificando os códigos no estoque"
+              >
+                <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Colar WhatsApp</span>
               </button>
 
               <button
@@ -3243,6 +3237,40 @@ export const CreateOrderTab: React.FC<CreateOrderTabProps> = ({
         allowContinuous
         lastFeedback={fastEntryFeedback}
         onScan={handleBarcodeScanned}
+      />
+
+      {/* Modal: Layout e Importação de Pedido via Excel */}
+      <OrderExcelImportModal
+        isOpen={isExcelImportModalOpen}
+        onClose={() => setIsExcelImportModalOpen(false)}
+        stockCatalog={activeStock}
+        priceType={priceType}
+        existingItemsCount={
+          items.filter(
+            (it) =>
+              (it.code && it.code.trim() !== '' && !it.code.startsWith('#')) ||
+              (it.description && it.description.trim() !== '') ||
+              it.unitPrice > 0
+          ).length
+        }
+        onConfirmImport={handleConfirmExcelOrderImport}
+      />
+
+      {/* Modal: Colar Texto do WhatsApp e Verificar pelo Código */}
+      <OrderWhatsAppImportModal
+        isOpen={isWhatsAppImportModalOpen}
+        onClose={() => setIsWhatsAppImportModalOpen(false)}
+        stockCatalog={activeStock}
+        priceType={priceType}
+        existingItemsCount={
+          items.filter(
+            (it) =>
+              (it.code && it.code.trim() !== '' && !it.code.startsWith('#')) ||
+              (it.description && it.description.trim() !== '') ||
+              it.unitPrice > 0
+          ).length
+        }
+        onConfirmImport={handleConfirmExcelOrderImport}
       />
     </div>
   );

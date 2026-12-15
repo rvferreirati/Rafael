@@ -496,6 +496,85 @@ export const importStockFromExcel = async (
   });
 };
 
+// Downloadable Excel template (layout) for importing order items
+export const exportOrderImportTemplate = (sampleStock: StockItem[] = []) => {
+  const exampleRows =
+    sampleStock.length > 0
+      ? sampleStock.slice(0, 3).map((item, index) => ({
+          CODIGO: item.code || `${index + 1}`,
+          'CODIGO DE BARRAS': item.barcode || '',
+          DESCRICAO: item.name || '',
+          QUANTIDADE: index === 0 ? 10 : index === 1 ? 5 : 2,
+          'PRECO UNITARIO': '',
+        }))
+      : [
+          {
+            CODIGO: '47',
+            'CODIGO DE BARRAS': '7891234567890',
+            DESCRICAO: 'Bloco Polidor',
+            QUANTIDADE: 10,
+            'PRECO UNITARIO': 3.0,
+          },
+          {
+            CODIGO: '46',
+            'CODIGO DE BARRAS': '7891234567891',
+            DESCRICAO: 'Lixa Mini Canário',
+            QUANTIDADE: 5,
+            'PRECO UNITARIO': '',
+          },
+        ];
+
+  const wb = XLSX.utils.book_new();
+  const wsOrder = XLSX.utils.json_to_sheet(exampleRows);
+  wsOrder['!cols'] = [
+    { wch: 14 }, // CODIGO
+    { wch: 22 }, // CODIGO DE BARRAS
+    { wch: 42 }, // DESCRICAO
+    { wch: 14 }, // QUANTIDADE
+    { wch: 18 }, // PRECO UNITARIO
+  ];
+  XLSX.utils.book_append_sheet(wb, wsOrder, 'Pedido');
+
+  const instructions = [
+    {
+      COLUNA: 'CODIGO',
+      OBRIGATORIA: 'Opcional*',
+      DESCRICAO: 'Código ou SKU interno do produto no estoque (ex: 47, SKU-001).',
+    },
+    {
+      COLUNA: 'CODIGO DE BARRAS',
+      OBRIGATORIA: 'Opcional*',
+      DESCRICAO: 'EAN / GTIN ou código de barras do produto. Tem prioridade na busca do estoque.',
+    },
+    {
+      COLUNA: 'DESCRICAO',
+      OBRIGATORIA: 'Opcional*',
+      DESCRICAO: 'Nome do produto. *Preencha ao menos CODIGO, CODIGO DE BARRAS ou DESCRICAO.',
+    },
+    {
+      COLUNA: 'QUANTIDADE',
+      OBRIGATORIA: 'Recomendada',
+      DESCRICAO: 'Quantidade do item no pedido (se ficar em branco, será considerado 1).',
+    },
+    {
+      COLUNA: 'PRECO UNITARIO',
+      OBRIGATORIA: 'Opcional',
+      DESCRICAO:
+        'Se o produto for encontrado no estoque, o sistema usa o preço da tabela selecionada (Atacado ou Varejo). Se não for encontrado, usa o valor informado aqui.',
+    },
+  ];
+
+  const wsHelp = XLSX.utils.json_to_sheet(instructions);
+  wsHelp['!cols'] = [
+    { wch: 22 },
+    { wch: 16 },
+    { wch: 76 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsHelp, 'Instrucoes');
+
+  XLSX.writeFile(wb, 'Modelo_Importacao_Pedido_ARTEX7.xlsx');
+};
+
 // Import Order Items from an Excel sheet to populate an order directly
 export const importOrderItemsFromExcel = async (
   file: File,
@@ -533,6 +612,9 @@ export const importOrderItemsFromExcel = async (
         let matchedCount = 0;
         let unmatchedCount = 0;
 
+        const normalizeHeader = (s: string) =>
+          s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
         const parseNum = (val: any, fallback = 0) => {
           if (typeof val === 'number') return val;
           if (!val) return fallback;
@@ -544,30 +626,37 @@ export const importOrderItemsFromExcel = async (
 
         rawJson.forEach((row, idx) => {
           const keys = Object.keys(row);
-          const findKey = (candidates: string[]) => {
-            return keys.find((k) =>
-              candidates.some((c) => k.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(c))
-            );
+          const findKey = (candidates: string[], exclude: string[] = []) => {
+            return keys.find((k) => {
+              const nk = normalizeHeader(k);
+              if (exclude.some((ex) => nk.includes(ex))) return false;
+              return candidates.some((c) => nk.includes(c));
+            });
           };
 
-          const codeKey = findKey(['cod', 'codigo', 'sku', 'ref']);
+          const barcodeKey = findKey(['barra', 'barcode', 'ean', 'gtin', 'cod.barras', 'cod barras']);
+          const codeKey = findKey(['cod', 'codigo', 'sku', 'ref'], ['barra', 'barcode', 'ean', 'gtin']);
           const nameKey = findKey(['descri', 'nome', 'produto', 'item']);
-          const qtyKey = findKey(['qtd', 'quantidade', 'quant', 'un']);
-          const priceKey = findKey(['preco', 'unit', 'valor', 'total']);
+          const qtyKey = findKey(['qtd', 'quantidade', 'quant', 'unid', 'qtde']);
+          const priceKey = findKey(['preco', 'unit', 'vlr unit', 'valor unit', 'valor'], ['total']);
 
+          const rawBarcode = barcodeKey ? String(row[barcodeKey]).trim() : '';
           const rawCode = codeKey ? String(row[codeKey]).trim() : '';
           const rawName = nameKey ? String(row[nameKey]).trim() : '';
           const quantity = qtyKey ? Math.max(1, Math.round(parseNum(row[qtyKey], 1))) : 1;
 
-          if (!rawCode && !rawName) return;
+          if (!rawBarcode && !rawCode && !rawName) return;
 
-          // Lookup in stock catalog
+          // Lookup in stock catalog (priority: barcode -> SKU code -> exact/partial name)
+          const cleanBarcode = rawBarcode.trim().toLowerCase();
           const cleanCode = rawCode.replace(/^#/, '').trim().toLowerCase();
           const cleanName = rawName.trim().toLowerCase();
 
           const stockMatch = stockCatalog.find((st) => {
             const stCode = (st.code || '').replace(/^#/, '').trim().toLowerCase();
             const stBarcode = (st.barcode || '').trim().toLowerCase();
+            if (cleanBarcode && stBarcode && stBarcode === cleanBarcode) return true;
+            if (cleanBarcode && stCode && stCode === cleanBarcode) return true;
             if (cleanCode && stBarcode && stBarcode === cleanCode) return true;
             if (cleanCode && stCode && stCode === cleanCode) return true;
             if (cleanName && st.name.trim().toLowerCase() === cleanName) return true;
@@ -577,7 +666,7 @@ export const importOrderItemsFromExcel = async (
 
           let unitPrice = 0;
           let description = rawName;
-          let code = rawCode;
+          let code = rawCode || rawBarcode;
           let stockItemId: string | undefined = undefined;
 
           if (stockMatch) {
