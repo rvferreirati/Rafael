@@ -182,7 +182,7 @@ export const StockExcelImportModal: React.FC<StockExcelImportModalProps> = ({
                     <td className="px-2.5 py-1.5 text-slate-800 font-semibold">9000000000004</td>
                     <td className="px-2.5 py-1.5 font-sans text-slate-700">REMOVEDOR A BASE DE ACETONA 900 ML ARTEX</td>
                     <td className="px-2.5 py-1.5 text-center">UND</td>
-                    <td className="px-2.5 py-1.5 text-center text-slate-400">50</td>
+                    <td className="px-2.5 py-1.5 text-center text-slate-400">0</td>
                     <td className="px-2.5 py-1.5 text-right">0,00</td>
                     <td className="px-2.5 py-1.5 text-right">29,00</td>
                     <td className="px-2.5 py-1.5 text-right font-bold text-emerald-700">39,90</td>
@@ -191,7 +191,7 @@ export const StockExcelImportModal: React.FC<StockExcelImportModalProps> = ({
                     <td className="px-2.5 py-1.5 text-slate-800 font-semibold">9000000000009</td>
                     <td className="px-2.5 py-1.5 font-sans text-slate-700">BASE 100 ML SUPER FINA ARTEX</td>
                     <td className="px-2.5 py-1.5 text-center">UND</td>
-                    <td className="px-2.5 py-1.5 text-center text-slate-400">50</td>
+                    <td className="px-2.5 py-1.5 text-center text-slate-400">0</td>
                     <td className="px-2.5 py-1.5 text-right">6,90</td>
                     <td className="px-2.5 py-1.5 text-right">10,00</td>
                     <td className="px-2.5 py-1.5 text-right font-bold text-emerald-700">14,40</td>
@@ -201,7 +201,7 @@ export const StockExcelImportModal: React.FC<StockExcelImportModalProps> = ({
             </div>
 
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-slate-500">
-              <span>• Se sua planilha não tiver coluna <strong>Em Estoque</strong>, os itens entram com saldo inicial <strong>50</strong>.</span>
+              <span>• Se sua planilha não tiver coluna <strong>Em Estoque</strong>, os itens entram com estoque <strong>0</strong>.</span>
               <span>• Coluna opcional <strong>Código de Barras</strong> também é reconhecida automaticamente.</span>
             </div>
           </div>

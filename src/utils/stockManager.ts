@@ -464,7 +464,7 @@ export const exportStockImportTemplate = (sampleStock: StockItem[] = []) => {
     {
       COLUNA: 'Em Estoque',
       OBRIGATORIA: 'Opcional',
-      DESCRICAO: 'Saldo inicial em estoque. Se não houver essa coluna na planilha, assume 50.',
+      DESCRICAO: 'Saldo inicial em estoque. Se não houver essa coluna na planilha, assume 0.',
     },
     {
       COLUNA: 'Preço de custo',
@@ -626,7 +626,7 @@ export const importStockFromExcel = async (
           if (!rawName && !rawCode && !rawBarcode) return; // Skip blank rows
 
           const parsedStock = stockKey ? parseNumberOrNull(row[stockKey]) : null;
-          const currentStock = parsedStock !== null ? Math.max(0, Math.round(parsedStock)) : 50;
+          const currentStock = parsedStock !== null ? Math.max(0, Math.round(parsedStock)) : 0;
 
           const parsedRetail = retailKey ? parseNumberOrNull(row[retailKey]) : null;
           const parsedWholesale = wholesaleKey ? parseNumberOrNull(row[wholesaleKey]) : null;
