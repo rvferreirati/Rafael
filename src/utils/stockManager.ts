@@ -385,17 +385,130 @@ export const exportStockToExcel = (stockList: StockItem[], filename = 'Controle_
   XLSX.writeFile(wb, filename);
 };
 
+// Downloadable Excel template (layout) for importing stock items
+export const exportStockImportTemplate = (sampleStock: StockItem[] = []) => {
+  const exampleRows =
+    sampleStock.length > 0
+      ? sampleStock.slice(0, 3).map((item, idx) => ({
+          'Código': item.code || `${idx + 1}`,
+          'Código de Barras': item.barcode || '',
+          'Produto': item.name || '',
+          'Unidade': item.unit || 'UND',
+          'Em Estoque': item.currentStock ?? 50,
+          'Preço de custo': item.costPrice ?? 0,
+          'Atacado': item.wholesalePrice ?? 0,
+          'Preço Varejo': item.retailPrice ?? 0,
+          'Categoria': item.category || 'Geral',
+        }))
+      : [
+          {
+            'Código': '9000000000004',
+            'Código de Barras': '9000000000004',
+            'Produto': 'REMOVEDOR A BASE DE ACETONA 900 ML ARTEX',
+            'Unidade': 'UND',
+            'Em Estoque': 50,
+            'Preço de custo': 0.0,
+            'Atacado': 29.0,
+            'Preço Varejo': 39.9,
+            'Categoria': 'Geral',
+          },
+          {
+            'Código': '9000000000009',
+            'Código de Barras': '9000000000009',
+            'Produto': 'BASE 100 ML SUPER FINA ARTEX',
+            'Unidade': 'UND',
+            'Em Estoque': 30,
+            'Preço de custo': 6.9,
+            'Atacado': 10.0,
+            'Preço Varejo': 14.4,
+            'Categoria': 'Geral',
+          },
+        ];
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(exampleRows);
+  ws['!cols'] = [
+    { wch: 18 }, // Código
+    { wch: 18 }, // Código de Barras
+    { wch: 44 }, // Produto
+    { wch: 10 }, // Unidade
+    { wch: 13 }, // Em Estoque
+    { wch: 16 }, // Preço de custo
+    { wch: 14 }, // Atacado
+    { wch: 15 }, // Preço Varejo
+    { wch: 16 }, // Categoria
+  ];
+  XLSX.utils.book_append_sheet(wb, ws, 'Estoque');
+
+  const instructions = [
+    {
+      COLUNA: 'Código',
+      OBRIGATORIA: 'Recomendada',
+      DESCRICAO: 'Código ou SKU interno do produto (ex: 9000000000004, 33).',
+    },
+    {
+      COLUNA: 'Código de Barras',
+      OBRIGATORIA: 'Opcional',
+      DESCRICAO: 'EAN / GTIN para leitura por câmera ou leitor USB.',
+    },
+    {
+      COLUNA: 'Produto',
+      OBRIGATORIA: 'Sim',
+      DESCRICAO: 'Nome / descrição completa do produto.',
+    },
+    {
+      COLUNA: 'Unidade',
+      OBRIGATORIA: 'Opcional',
+      DESCRICAO: 'Unidade de medida (ex: UND, UN, CX, PCT). Padrão: UND.',
+    },
+    {
+      COLUNA: 'Em Estoque',
+      OBRIGATORIA: 'Opcional',
+      DESCRICAO: 'Saldo inicial em estoque. Se não houver essa coluna na planilha, assume 50.',
+    },
+    {
+      COLUNA: 'Preço de custo',
+      OBRIGATORIA: 'Opcional',
+      DESCRICAO: 'Valor de custo unitário (ex: 6,90 ou 0,00).',
+    },
+    {
+      COLUNA: 'Atacado',
+      OBRIGATORIA: 'Recomendada',
+      DESCRICAO: 'Preço de venda no Atacado (ex: 29,00).',
+    },
+    {
+      COLUNA: 'Preço Varejo',
+      OBRIGATORIA: 'Recomendada',
+      DESCRICAO: 'Preço de venda no Varejo (ex: 39,90).',
+    },
+    {
+      COLUNA: 'Categoria',
+      OBRIGATORIA: 'Opcional',
+      DESCRICAO: 'Categoria ou marca do produto (padrão: Geral).',
+    },
+  ];
+
+  const wsHelp = XLSX.utils.json_to_sheet(instructions);
+  wsHelp['!cols'] = [{ wch: 20 }, { wch: 15 }, { wch: 70 }];
+  XLSX.utils.book_append_sheet(wb, wsHelp, 'Instrucoes');
+
+  XLSX.writeFile(wb, 'Modelo_Importacao_Estoque_ARTEX7.xlsx');
+};
+
 // Import Stock from an Excel or CSV file
 export const importStockFromExcel = async (
   file: File
 ): Promise<{ success: boolean; count: number; items: StockItem[]; message: string }> => {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const reader = new FileReader();
 
     reader.onload = (e) => {
       try {
-        const data = e.target?.result;
-        const workbook = XLSX.read(data, { type: 'binary' });
+        const buffer = e.target?.result;
+        const isCsv = file.name.toLowerCase().endsWith('.csv');
+        const workbook = isCsv
+          ? XLSX.read(buffer, { type: 'string' })
+          : XLSX.read(buffer, { type: 'array' });
         const firstSheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[firstSheetName];
         const rawJson: any[] = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
@@ -404,30 +517,107 @@ export const importStockFromExcel = async (
           return resolve({ success: false, count: 0, items: [], message: 'A planilha selecionada está vazia.' });
         }
 
+        const normalizeHeader = (h: string) =>
+          h
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[()$]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        const parseNumberOrNull = (val: any): number | null => {
+          if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+          if (val === null || val === undefined) return null;
+          const str = String(val).replace(/R\$|\$/gi, '').trim();
+          if (!str) return null;
+          let num: number;
+          if (str.includes(',') && str.includes('.')) {
+            if (str.lastIndexOf(',') > str.lastIndexOf('.')) {
+              num = parseFloat(str.replace(/\./g, '').replace(',', '.'));
+            } else {
+              num = parseFloat(str.replace(/,/g, ''));
+            }
+          } else if (str.includes(',')) {
+            num = parseFloat(str.replace(',', '.'));
+          } else {
+            num = parseFloat(str);
+          }
+          return Number.isFinite(num) ? num : null;
+        };
+
         const importedItems: StockItem[] = [];
 
         rawJson.forEach((row, idx) => {
-          // Normalize column headers
           const keys = Object.keys(row);
-          const findKey = (candidates: string[]) => {
-            return keys.find((k) =>
-              candidates.some((c) => k.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(c))
-            );
+
+          // Search headers in strict candidate priority order so generic keywords
+          // (like 'preco') never hijack specific columns (like 'preco varejo').
+          const findBestKey = (candidates: string[], exclude: string[] = []): string | undefined => {
+            const eligible = keys.filter((k) => {
+              const norm = normalizeHeader(k);
+              return !exclude.some((ex) => norm.includes(ex));
+            });
+            for (const c of candidates) {
+              const exact = eligible.find((k) => normalizeHeader(k) === c);
+              if (exact) return exact;
+            }
+            for (const c of candidates) {
+              const partial = eligible.find((k) => normalizeHeader(k).includes(c));
+              if (partial) return partial;
+            }
+            return undefined;
           };
 
-          const barcodeKey = findKey(['barra', 'barras', 'barcode', 'ean', 'gtin']);
-          const codeKey = keys.find((k) => {
-            if (k === barcodeKey) return false;
-            const norm = k.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-            return ['cod', 'sku', 'codigo', 'ref'].some((c) => norm.includes(c));
-          });
-          const nameKey = findKey(['descri', 'nome', 'produto', 'item', 'mercadoria']);
-          const stockKey = findKey(['estoque', 'em estoque', 'saldo', 'qtd', 'quantidade']);
-          const costKey = findKey(['custo', 'preco custo', 'preco de custo', 'valor custo']);
-          const wholesaleKey = findKey(['atacado', 'preco atacado', 'preco de atacado']);
-          const retailKey = findKey(['varejo', 'preco varejo', 'preco de varejo', 'preco', 'venda']);
-          const catKey = findKey(['categoria', 'grupo', 'tipo', 'marca']);
-          const minKey = findKey(['minimo', 'min']);
+          const barcodeKey = findBestKey([
+            'codigo de barras',
+            'cod de barras',
+            'cod barras',
+            'cod.barras',
+            'barcode',
+            'ean',
+            'gtin',
+            'barras',
+            'barra',
+          ]);
+          const codeKey = findBestKey(
+            ['codigo / sku', 'codigo', 'sku', 'cod', 'ref'],
+            ['barra', 'barcode', 'ean', 'gtin']
+          );
+          const nameKey = findBestKey(
+            ['produto', 'descricao do produto', 'descricao', 'nome', 'item', 'mercadoria'],
+            ['codigo', 'cod']
+          );
+          const unitKey = findBestKey(['unidade', 'unid', 'und', 'un']);
+          const stockKey = findBestKey(
+            ['em estoque', 'estoque atual', 'saldo', 'estoque', 'qtd', 'quantidade'],
+            ['minimo', 'min', 'valor total']
+          );
+          const costKey = findBestKey(
+            ['preco de custo', 'preco custo', 'valor custo', 'custo'],
+            ['total']
+          );
+          const wholesaleKey = findBestKey(
+            ['preco de atacado', 'preco atacado', 'valor atacado', 'atacado'],
+            ['total', 'custo', 'varejo']
+          );
+          const retailKey = findBestKey(
+            [
+              'preco de varejo',
+              'preco varejo',
+              'valor varejo',
+              'varejo',
+              'preco de venda',
+              'preco venda',
+              'valor venda',
+              'venda',
+              'preco unitario',
+              'preco',
+            ],
+            ['total', 'custo', 'atacado']
+          );
+          const catKey = findBestKey(['categoria', 'grupo', 'tipo', 'marca']);
+          const minKey = findBestKey(['estoque minimo', 'minimo', 'min']);
 
           const rawCode = codeKey ? String(row[codeKey]).trim() : '';
           const rawBarcode = barcodeKey ? String(row[barcodeKey]).trim() : '';
@@ -435,26 +625,36 @@ export const importStockFromExcel = async (
 
           if (!rawName && !rawCode && !rawBarcode) return; // Skip blank rows
 
-          const parseNumber = (val: any, fallback = 0) => {
-            if (typeof val === 'number') return val;
-            if (!val) return fallback;
-            const str = String(val).replace(/R\$|\$/g, '').trim();
-            // Handle brazilian 1.234,56 or standard 1234.56
-            if (str.includes(',') && str.includes('.')) {
-              return parseFloat(str.replace(/\./g, '').replace(',', '.')) || fallback;
-            }
-            if (str.includes(',')) {
-              return parseFloat(str.replace(',', '.')) || fallback;
-            }
-            return parseFloat(str) || fallback;
-          };
+          const parsedStock = stockKey ? parseNumberOrNull(row[stockKey]) : null;
+          const currentStock = parsedStock !== null ? Math.max(0, Math.round(parsedStock)) : 50;
 
-          const currentStock = stockKey ? Math.max(0, Math.round(parseNumber(row[stockKey], 0))) : 50;
-          const retail = retailKey ? parseNumber(row[retailKey], 0) : 0;
-          const wholesale = wholesaleKey ? parseNumber(row[wholesaleKey], retail > 0 ? retail * 0.88 : 0) : retail * 0.88;
-          const cost = costKey ? parseNumber(row[costKey], retail > 0 ? retail * 0.6 : 0) : retail * 0.6;
-          const minStock = minKey ? parseNumber(row[minKey], 10) : 10;
+          const parsedRetail = retailKey ? parseNumberOrNull(row[retailKey]) : null;
+          const parsedWholesale = wholesaleKey ? parseNumberOrNull(row[wholesaleKey]) : null;
+          const parsedCost = costKey ? parseNumberOrNull(row[costKey]) : null;
+
+          const retail =
+            parsedRetail !== null
+              ? parsedRetail
+              : parsedWholesale !== null && parsedWholesale > 0
+              ? parsedWholesale * 1.15
+              : 0;
+          const wholesale =
+            parsedWholesale !== null
+              ? parsedWholesale
+              : retail > 0
+              ? retail * 0.88
+              : 0;
+          const cost =
+            parsedCost !== null
+              ? parsedCost
+              : retail > 0
+              ? retail * 0.6
+              : 0;
+
+          const parsedMin = minKey ? parseNumberOrNull(row[minKey]) : null;
+          const minStock = parsedMin !== null ? Math.max(0, Math.round(parsedMin)) : 10;
           const category = catKey && row[catKey] ? String(row[catKey]).trim() : 'Geral';
+          const unit = unitKey && row[unitKey] ? String(row[unitKey]).trim() : 'un';
 
           importedItems.push({
             id: `stock-imp-${Date.now()}-${idx}`,
@@ -467,7 +667,7 @@ export const importStockFromExcel = async (
             wholesalePrice: Math.round(wholesale * 100) / 100,
             retailPrice: Math.round(retail * 100) / 100,
             category,
-            unit: 'un',
+            unit,
             updatedAt: Date.now(),
           });
         });
@@ -492,7 +692,11 @@ export const importStockFromExcel = async (
       resolve({ success: false, count: 0, items: [], message: 'Erro ao ler o arquivo selecionado.' });
     };
 
-    reader.readAsBinaryString(file);
+    if (file.name.toLowerCase().endsWith('.csv')) {
+      reader.readAsText(file, 'UTF-8');
+    } else {
+      reader.readAsArrayBuffer(file);
+    }
   });
 };
 

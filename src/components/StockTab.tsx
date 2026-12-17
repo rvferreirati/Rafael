@@ -31,9 +31,9 @@ import {
 } from 'lucide-react';
 import { StockItem, StockMovement, CompanyProfile } from '../types';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
+import { StockExcelImportModal } from './StockExcelImportModal';
 import {
   exportStockToExcel,
-  importStockFromExcel,
   saveStoredStock,
   pushServerStock,
   fetchServerStock,
@@ -79,7 +79,6 @@ export const StockTab: React.FC<StockTabProps> = ({
   const [clearAllPasswordError, setClearAllPasswordError] = useState<string | null>(null);
   const [showClearAllPassword, setShowClearAllPassword] = useState(false);
   const [isExcelImportModalOpen, setIsExcelImportModalOpen] = useState(false);
-  const [importedExcelItems, setImportedExcelItems] = useState<StockItem[]>([]);
   
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
   const [adjustingItem, setAdjustingItem] = useState<StockItem | null>(null);
@@ -92,7 +91,6 @@ export const StockTab: React.FC<StockTabProps> = ({
 
   const [feedbackMessage, setFeedbackMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [isImporting, setIsImporting] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [barcodeScannerTarget, setBarcodeScannerTarget] = useState<'search' | 'form' | null>(null);
 
   // Form states for Add/Edit
@@ -436,34 +434,6 @@ export const StockTab: React.FC<StockTabProps> = ({
     if (changedItem) saveStockItemToFirestore(changedItem);
   };
 
-  // Excel file upload
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsImporting(true);
-    try {
-      const res = await importStockFromExcel(file);
-      if (res.success && res.items.length > 0) {
-        if (stockList.length > 0) {
-          // If items exist (like demo items), prompt user whether to replace or merge
-          setImportedExcelItems(res.items);
-          setIsExcelImportModalOpen(true);
-        } else {
-          // Stock was already empty, save directly
-          await handleApplyExcelItems(res.items, 'replace');
-        }
-      } else {
-        showFeedback(res.message || 'Falha ao importar planilha.', 'error');
-      }
-    } catch (err: any) {
-      showFeedback(`Erro ao importar: ${err?.message || 'Arquivo inválido'}`, 'error');
-    } finally {
-      setIsImporting(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
   const handleApplyExcelItems = async (items: StockItem[], mode: 'replace' | 'merge') => {
     setIsExcelImportModalOpen(false);
     setIsImporting(true);
@@ -499,10 +469,11 @@ export const StockTab: React.FC<StockTabProps> = ({
               ...merged[idx],
               barcode: imp.barcode || merged[idx].barcode,
               currentStock: imp.currentStock,
-              costPrice: imp.costPrice || merged[idx].costPrice,
+              costPrice: imp.costPrice ?? merged[idx].costPrice,
               wholesalePrice: imp.wholesalePrice || merged[idx].wholesalePrice,
               retailPrice: imp.retailPrice || merged[idx].retailPrice,
               category: imp.category || merged[idx].category,
+              unit: imp.unit || merged[idx].unit,
               updatedAt: Date.now(),
             };
           } else {
@@ -521,7 +492,6 @@ export const StockTab: React.FC<StockTabProps> = ({
       showFeedback(`Erro ao salvar itens importados: ${err?.message || 'Falha'}`, 'error');
     } finally {
       setIsImporting(false);
-      setImportedExcelItems([]);
     }
   };
 
@@ -565,15 +535,6 @@ export const StockTab: React.FC<StockTabProps> = ({
           <span>{feedbackMessage.text}</span>
         </div>
       )}
-
-      {/* Hidden File Input for Excel */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".xlsx,.xls,.csv"
-        onChange={handleFileUpload}
-        className="hidden"
-      />
 
       {/* Top Banner & KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
@@ -721,10 +682,10 @@ export const StockTab: React.FC<StockTabProps> = ({
 
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => setIsExcelImportModalOpen(true)}
               disabled={isImporting}
               className="px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
-              title="Importar produtos e saldo de planilha Excel (.xlsx, .csv)"
+              title="Baixar modelo, visualizar prévia e importar produtos de planilha Excel (.xlsx, .xls, .csv)"
             >
               <Upload className="w-4 h-4 text-emerald-600" />
               <span>{isImporting ? 'Importando...' : 'Importar Excel'}</span>
@@ -1756,84 +1717,13 @@ export const StockTab: React.FC<StockTabProps> = ({
         </div>
       )}
 
-      {/* Modal: Escolha de Importação Excel (Substituir vs Mesclar) */}
-      {isExcelImportModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-5">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
-              <Upload className="w-6 h-6" />
-            </div>
-            <div className="text-center space-y-1">
-              <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                Como deseja importar a planilha?
-              </h3>
-              <p className="text-xs text-slate-600">
-                A planilha contém <strong>{importedExcelItems.length} produtos</strong>. Você já possui <strong>{stockList.length} itens</strong> cadastrados no estoque.
-              </p>
-            </div>
-
-            <div className="space-y-3 pt-1">
-              {/* Opção 1: Substituir (Recomendado) */}
-              <button
-                type="button"
-                onClick={() => handleApplyExcelItems(importedExcelItems, 'replace')}
-                className="w-full p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/60 hover:bg-emerald-100/60 text-left transition-all cursor-pointer flex items-start gap-3.5 group"
-              >
-                <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                  <Check className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-emerald-950">
-                      Substituir Estoque Atual (Recomendado)
-                    </span>
-                    <span className="text-[10px] bg-emerald-200 text-emerald-900 font-bold px-2 py-0.5 rounded-full">
-                      Limpa itens antigos
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 mt-1">
-                    Apaga os itens antigos (incluindo os itens de teste) e cadastra <strong>apenas os {importedExcelItems.length} produtos da sua planilha</strong>.
-                  </p>
-                </div>
-              </button>
-
-              {/* Opção 2: Mesclar */}
-              <button
-                type="button"
-                onClick={() => handleApplyExcelItems(importedExcelItems, 'merge')}
-                className="w-full p-4 rounded-2xl border border-slate-200 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/40 text-left transition-all cursor-pointer flex items-start gap-3.5 group"
-              >
-                <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                  <Layers className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-slate-900">
-                      Mesclar com Produtos Existentes
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 mt-1">
-                    Mantém os produtos atuais e adiciona os itens da planilha que não existirem.
-                  </p>
-                </div>
-              </button>
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsExcelImportModalOpen(false);
-                  setImportedExcelItems([]);
-                }}
-                className="px-4 py-2 border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
-              >
-                Cancelar Importação
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Modal: Importar Excel com Exemplo + Prévia */}
+      <StockExcelImportModal
+        isOpen={isExcelImportModalOpen}
+        onClose={() => setIsExcelImportModalOpen(false)}
+        existingStock={stockList}
+        onConfirmImport={handleApplyExcelItems}
+      />
 
       {/* Modal: Leitor de Código de Barras (Câmera / USB) */}
       <BarcodeScannerModal
